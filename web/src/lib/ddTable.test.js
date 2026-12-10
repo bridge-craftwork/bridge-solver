@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildDdRows, collapseDdRows, contractTarget, DISPLAY_SEATS } from './ddTable.js'
+import { buildDdRows, collapseDdRows, contractTarget, DISPLAY_SEATS, parOpening } from './ddTable.js'
 import { seatAtPosition } from './cards.js'
 
 // The engine's table for the verified deal: rows N,E,S,W, columns C,D,H,S,NT.
@@ -155,5 +155,33 @@ describe('seatAtPosition', () => {
   it('ignores nonsense rather than dropping a hand', () => {
     expect(seatAtPosition('S', 'X')).toBe('S')
     expect(seatAtPosition('X', 'W')).toBe('X')
+  })
+})
+
+describe('parOpening', () => {
+  it('takes a named seat as declarer, with its left-hand opponent on lead', () => {
+    expect(parOpening('N 3N=', 'E')).toEqual({
+      contract: '3N',
+      declarer: 'N',
+      leader: 'E',
+      description: 'N 3N=',
+    })
+  })
+
+  it('gives a side the partner who reaches the auction first after dealer', () => {
+    expect(parOpening('EW 6S=', 'N').declarer).toBe('E')
+    expect(parOpening('EW 6S=', 'S').declarer).toBe('W')
+    expect(parOpening('NS 4H+1', 'N').declarer).toBe('N')
+  })
+
+  it('keeps a sacrifice doubled, and takes the cheapest of a tie', () => {
+    const got = parOpening('EW 2SX-1; EW 3CX-1', 'N')
+    expect(got.contract).toBe('2SX')
+    expect(got.description).toBe('EW 2SX-1')
+  })
+
+  it('has nothing to open on for a passed-out par', () => {
+    expect(parOpening(undefined)).toBeNull()
+    expect(parOpening('')).toBeNull()
   })
 })

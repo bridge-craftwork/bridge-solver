@@ -32,6 +32,7 @@ import {
   fetchDdPlayNode,
   fetchDoubleDummy,
   fetchOptimalLine,
+  fetchPar,
   playRequest,
   runBenchmark,
   timed,
@@ -48,6 +49,7 @@ import {
   trumpFromContract,
 } from './lib/cardplay.js'
 import { normalizeCardCode } from './lib/cards.js'
+import { parOpening } from './lib/ddTable.js'
 
 const boards = ref([])
 const boardIndex = ref(0)
@@ -518,8 +520,31 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 
 /** Solve the current board: the table always, the trace when there is play. */
 async function loadBoard() {
-  const b = board.value
+  let b = board.value
   if (!b) return
+
+  // A deal with no contract and no play — a deal generator's link, a passed-out
+  // board — opens on the double-dummy par contract, so there is a hand to play
+  // and explore rather than a table alone. A passed-out par stays as it was.
+  if (!b.contract && !b.plays?.length && !b.parOpening) {
+    const par = await fetchPar(b.hands, b.vulnerable)
+    if (board.value !== b) return
+    const opening = parOpening(par?.par_contract, b.dealer)
+    if (opening) {
+      const passedOut = (b.auction?.length ?? 0) > 0
+      const opened = {
+        ...b,
+        contract: opening.contract,
+        declarer: opening.declarer,
+        leader: opening.leader,
+        parOpening: { ...opening, passedOut, score: par.optimum_score },
+      }
+      boards.value = boards.value.map((x) => (x === b ? opened : x))
+      // The reactive copy, not `opened`: the staleness guards below compare
+      // against `board.value`, which hands back a proxy.
+      b = board.value
+    }
+  }
 
   node.value = null
   trace.value = null
@@ -961,6 +986,15 @@ watch(boardIndex, loadBoard)
           Declarer at the bottom
         </label>
       </section>
+
+      <p v-if="board.parOpening" class="note par-note">
+        {{ board.parOpening.passedOut ? 'The board was passed out' : 'There was no auction' }},
+        so it opens on the double-dummy par contract, {{ board.parOpening.description }}
+        (par {{ board.parOpening.score }}).
+        <template v-if="board.contract.includes('X')">
+          Par here is a sacrifice: doubled, and going down.
+        </template>
+      </p>
 
       <!--
         Two ways to leave the record behind: have the engine show what should have
@@ -1490,6 +1524,10 @@ main > * {
 }
 
 .table-hint,
+.par-note {
+  margin-bottom: 10px;
+}
+
 .note {
   font-size: 13px;
   color: var(--text-muted);

@@ -196,16 +196,19 @@ function parsePbnInput(text) {
  * position cache keys on, so there is exactly one source for it.
  */
 function fromLinInput(parsed) {
-  const hands = parseDealString(parsed.request.dealstr)
+  // `request` and `contract` are absent for a board with no contract (no
+  // auction, or passed out); the deal is then shown with its DD table alone.
+  const hands = parseDealString(parsed.dealstr)
   const c = parsed.contract
+  const r = parsed.request
   return board({
     hands,
     dealer: parsed.dealer,
     vulnerable: parsed.vulnerability,
-    contract: c.description,
-    declarer: c.declarer,
-    leader: parsed.request.leader,
-    plays: parsed.request.plays,
+    contract: c?.description ?? null,
+    declarer: c?.declarer ?? null,
+    leader: r?.leader ?? null,
+    plays: r?.plays ?? [],
     auction: parsed.auction,
     names: parsed.player_names,
     label: parsed.board,

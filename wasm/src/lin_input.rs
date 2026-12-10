@@ -19,10 +19,14 @@ use crate::PlayRequest;
 /// A LIN record turned into an analysable request plus its presentation detail.
 #[derive(Debug, Serialize)]
 pub struct LinInput {
-    /// Ready to hand straight to `dd_play` / `dd_play_node`.
-    pub request: PlayRequest,
-    /// The contract the auction settled on.
-    pub contract: ContractInfo,
+    /// The deal as a PBN deal string, anchored on North. Always present, so a
+    /// board with no contract still has hands to show and a DD table to solve.
+    pub dealstr: String,
+    /// Ready to hand straight to `dd_play` / `dd_play_node`. `None` when there
+    /// is no contract: no auction at all, or one that was passed out.
+    pub request: Option<PlayRequest>,
+    /// The contract the auction settled on, or `None` as for `request`.
+    pub contract: Option<ContractInfo>,
     /// Seat names in `N, E, S, W` order — reordered from LIN's `S, W, N, E`.
     pub player_names: SeatNames,
     /// Dealer, as `N|E|S|W`.
@@ -33,7 +37,7 @@ pub struct LinInput {
     pub board: Option<String>,
     /// Tricks claimed via `mc|`, if the hand was claimed rather than played out.
     pub claim: Option<u8>,
-    /// How many cards are in `request.plays`. Fewer than 52 is normal: a claim
+    /// How many cards are in `request.plays` (0 when there is no contract). Fewer than 52 is normal: a claim
     /// ends the record early, and the final trick may be partial.
     pub cards_played: usize,
     /// The auction, in calling order from `dealer`.
@@ -80,9 +84,10 @@ pub struct AuctionCall {
 ///
 /// # Errors
 ///
-/// Returns a human-readable message if the LIN cannot be parsed, if a call is
-/// unrecognisable, or if the auction was passed out — a passed-out board has no
-/// contract, so there is nothing to analyse.
+/// Returns a human-readable message if the LIN cannot be parsed or a call is
+/// unrecognisable. A board with no contract — no auction, or a passed-out one —
+/// is not an error: it comes back with `request` and `contract` absent, since
+/// its deal still has a DD table and can still be played from scratch.
 pub fn parse(input: &str) -> Result<LinInput, String> {
     let lin = match lin_from_url(input) {
         Some(extracted) => extracted,
@@ -95,7 +100,7 @@ pub fn parse(input: &str) -> Result<LinInput, String> {
 
 /// Parse a multi-board LIN file, one board per line.
 ///
-/// Boards that cannot be analysed — a passed-out auction, a malformed line —
+/// Boards that cannot be read — a malformed line, an unknown call —
 /// are reported as `Err` in place rather than dropped, so the caller can show
 /// eleven good boards and one explained failure instead of silently losing one.
 ///
@@ -111,8 +116,7 @@ pub fn parse_file(content: &str) -> Result<Vec<Result<LinInput, String>>, String
 /// Build a request from already-parsed LIN.
 fn from_lin_data(data: &LinData) -> Result<LinInput, String> {
     let auction = build_auction(data)?;
-    let contract = resolve_contract(&auction)
-        .ok_or("the auction was passed out, so there is no contract to analyse")?;
+    let contract = resolve_contract(&auction);
 
     // Anchor the PBN on North regardless of who dealt. The engine's position
     // cache keys on the deal string with only whitespace and case normalised,
@@ -120,27 +124,29 @@ fn from_lin_data(data: &LinData) -> Result<LinInput, String> {
     // re-solve from scratch.
     let dealstr = data.deal.to_pbn(Direction::North);
 
-    let plays = data
-        .play
-        .iter()
-        .map(|c| format!("{}{}", c.suit.to_char(), c.rank.to_char()))
-        .collect::<Vec<_>>();
-
-    let request = PlayRequest {
-        dealstr,
+    // Cards are kept only with a contract: without trumps and a leader there is
+    // no way to replay them, and a record with play but no auction is not one
+    // anything produces.
+    let request = contract.as_ref().map(|contract| PlayRequest {
+        dealstr: dealstr.clone(),
         trump: contract.strain.to_char().to_string(),
         declarer: contract.declarer.to_char().to_string(),
         // Opening leader is declarer's LHO, and `next` is clockwise.
         leader: contract.declarer.next().to_char().to_string(),
-        plays,
-    };
+        plays: data
+            .play
+            .iter()
+            .map(|c| format!("{}{}", c.suit.to_char(), c.rank.to_char()))
+            .collect(),
+    });
 
     let [south, west, north, east] = &data.player_names;
 
     Ok(LinInput {
-        cards_played: request.plays.len(),
+        dealstr,
+        cards_played: request.as_ref().map_or(0, |r| r.plays.len()),
         request,
-        contract: ContractInfo {
+        contract: contract.map(|contract| ContractInfo {
             level: contract.level,
             strain: contract.strain.to_char().to_string(),
             doubled: contract.doubled,
@@ -158,7 +164,7 @@ fn from_lin_data(data: &LinData) -> Result<LinInput, String> {
                     ""
                 }
             ),
-        },
+        }),
         player_names: SeatNames {
             north: north.clone(),
             east: east.clone(),
@@ -367,25 +373,25 @@ mod tests {
 
         // The `d`/`r` pair applied to 1D, but the auction carried on to 6C, so
         // the final contract is undoubled.
-        assert_eq!(got.contract.description, "6C");
-        assert_eq!(got.contract.level, 6);
-        assert_eq!(got.contract.strain, "C");
-        assert!(!got.contract.doubled);
-        assert!(!got.contract.redoubled);
+        assert_eq!(got.contract.as_ref().unwrap().description, "6C");
+        assert_eq!(got.contract.as_ref().unwrap().level, 6);
+        assert_eq!(got.contract.as_ref().unwrap().strain, "C");
+        assert!(!got.contract.as_ref().unwrap().doubled);
+        assert!(!got.contract.as_ref().unwrap().redoubled);
 
         // Dealer is East (`md|4...`), so the calls run E,S,W,N,E,S,... North bid
         // the final 6C, but South named clubs first (3C) — South declares.
         assert_eq!(got.dealer, "E");
-        assert_eq!(got.contract.declarer, "S");
-        assert_eq!(got.request.declarer, "S");
-        assert_eq!(got.request.leader, "W");
-        assert_eq!(got.request.trump, "C");
+        assert_eq!(got.contract.as_ref().unwrap().declarer, "S");
+        assert_eq!(got.request.as_ref().unwrap().declarer, "S");
+        assert_eq!(got.request.as_ref().unwrap().leader, "W");
+        assert_eq!(got.request.as_ref().unwrap().trump, "C");
 
         assert_eq!(got.claim, Some(12));
         assert_eq!(got.cards_played, 28);
-        assert_eq!(got.request.plays.len(), 28);
-        assert_eq!(got.request.plays[0], "HK");
-        assert_eq!(got.request.plays[27], "D4");
+        assert_eq!(got.request.as_ref().unwrap().plays.len(), 28);
+        assert_eq!(got.request.as_ref().unwrap().plays[0], "HK");
+        assert_eq!(got.request.as_ref().unwrap().plays[27], "D4");
 
         assert_eq!(got.board.as_deref(), Some("Board 6"));
         assert_eq!(got.vulnerability, "EW");
@@ -403,9 +409,9 @@ mod tests {
         let lin = "qx|o9|pn|aam135,ehy,kemistry,~~M32299|st||md|3S238H4JD2568C356A,S57TH56TQKD9TQC9J,S4QAH29DJC2478TQK,|rh||ah|Board 9|sv|e|mb|1C|mb|d|mb|3C|mb|3H|mb|5C|mb|d|mb|p|mb|p|mb|p|pc|DK|pc|D2|pc|D9|pc|DJ|mc|9|";
         let got = parse(lin).expect("should parse");
 
-        assert_eq!(got.contract.description, "5CX");
-        assert!(got.contract.doubled);
-        assert!(!got.contract.redoubled);
+        assert_eq!(got.contract.as_ref().unwrap().description, "5CX");
+        assert!(got.contract.as_ref().unwrap().doubled);
+        assert!(!got.contract.as_ref().unwrap().redoubled);
         assert_eq!(got.claim, Some(9));
     }
 
@@ -448,7 +454,7 @@ mod tests {
         assert!(lin.starts_with("pn|S,W,N,E|md|1SAKHJD876C5432,,,|"));
 
         let got = parse(url).expect("should parse the URL end to end");
-        assert_eq!(got.contract.description, "1N");
+        assert_eq!(got.contract.as_ref().unwrap().description, "1N");
         assert_eq!(got.dealer, "S");
         assert_eq!(got.player_names.south, "S");
     }
@@ -492,11 +498,20 @@ mod tests {
         assert_eq!(percent_decode("short%2"), "short%2");
     }
 
+    /// A passed-out board, or one with no auction at all (what a deal
+    /// generator links with), still has a deal to show and solve.
     #[test]
-    fn rejects_a_passed_out_auction() {
-        let lin = "pn|S,W,N,E|md|1SAKHJD876C5432,,,|sv|o|mb|p|mb|p|mb|p|mb|p|";
-        let err = parse(lin).expect_err("a passed-out board has no contract");
-        assert!(err.contains("passed out"), "unexpected message: {}", err);
+    fn a_board_with_no_contract_keeps_its_deal() {
+        for lin in [
+            "pn|S,W,N,E|md|1SAKHJD876C5432,,,|sv|o|mb|p|mb|p|mb|p|mb|p|",
+            "qx|o1|md|3S82HQJ7DT42CAJ852,SAQ9H853DA876CK63,SKT54HAT964D3CQT7|rh||ah|Board 1|sv|0|pg||",
+        ] {
+            let parsed = parse(lin).expect("no contract is not an error");
+            assert!(parsed.request.is_none(), "{lin}");
+            assert!(parsed.contract.is_none(), "{lin}");
+            assert_eq!(parsed.cards_played, 0, "{lin}");
+            assert_eq!(parsed.dealstr.split_whitespace().count(), 4, "{lin}");
+        }
     }
 
     /// Declarer is the *first* of the contract side to name the strain, not
@@ -507,9 +522,9 @@ mod tests {
         // N opens 1S, S raises to 4S; North declares and East leads.
         let lin = "pn|S,W,N,E|md|3SAKHJD876C5432,S2HQT9DKQ5CKQJT9,SQJT9HA32DAJ2CA8,|sv|o|mb|1S|mb|p|mb|4S|mb|p|mb|p|mb|p|";
         let got = parse(lin).expect("should parse");
-        assert_eq!(got.contract.description, "4S");
-        assert_eq!(got.contract.declarer, "N");
-        assert_eq!(got.request.leader, "E");
+        assert_eq!(got.contract.as_ref().unwrap().description, "4S");
+        assert_eq!(got.contract.as_ref().unwrap().declarer, "N");
+        assert_eq!(got.request.as_ref().unwrap().leader, "E");
     }
 
     /// Three boards whose declarer and contract were recorded independently, by
@@ -522,27 +537,30 @@ mod tests {
         // 2H, West raises to 4H — East named hearts first.
         let four_hearts = "pn|Moss,Watson,Bathurst,Feldman|st||md|4S8632H8DA6CK96432,SAK4HKJ62DQJ532C7,SQT95HA93D7CAQJT8,SJ7HQT754DKT984C5|ah|Board 46|sv|o|mb|2H|mb|p|mb|4H|mb|p|mb|p|mb|p|pc|DA|pc|D2|pc|D7|pc|D9|mc|9|";
         let got = parse(four_hearts).expect("should parse");
-        assert_eq!(got.contract.description, "4H");
-        assert_eq!(got.contract.declarer, "E");
-        assert_eq!(got.request.leader, "S");
+        assert_eq!(got.contract.as_ref().unwrap().description, "4H");
+        assert_eq!(got.contract.as_ref().unwrap().declarer, "E");
+        assert_eq!(got.request.as_ref().unwrap().leader, "S");
 
         // Expected: declarer West, contract 3S (not doubled — the X against 1S
         // was wiped by the 3H that followed). Uses the `X` spelling throughout.
         let three_spades = "pn|Lall,Hampson,Grue,Greco|st||md|3SQ6HQT7DJ98CJ8742,SK9853HA84D43CAT3,SJ7HK6DAKQ765CK96,SAT42HJ9532DT2CQ5|sv|o|mb|1C|mb|p|mb|1D|mb|1S|mb|X|mb|3H|mb|p|mb|3S|mb|p|mb|p|mb|p|pc|DK|pc|D2|pc|D8|pc|D3|mc|8|";
         let got = parse(three_spades).expect("should parse");
-        assert_eq!(got.contract.description, "3S");
-        assert!(!got.contract.doubled, "the 3H bid cleared the double");
-        assert_eq!(got.contract.declarer, "W");
-        assert_eq!(got.request.leader, "N");
+        assert_eq!(got.contract.as_ref().unwrap().description, "3S");
+        assert!(
+            !got.contract.as_ref().unwrap().doubled,
+            "the 3H bid cleared the double"
+        );
+        assert_eq!(got.contract.as_ref().unwrap().declarer, "W");
+        assert_eq!(got.request.as_ref().unwrap().leader, "N");
 
         // Expected: declarer North, contract 4SX — here the final double stands,
         // because no bid followed it.
         let four_spades_x = "pn|J. Stansby,Greco,Hung,Hampson|st||md|4S8632H8DA6CK96432,SAK4HKJ62DQJ532C7,SQT95HA93D7CAQJT8,SJ7HQT754DKT984C5|ah|Board 46|sv|o|mb|p|mb|p|mb|1D|mb|2C|mb|2H|mb|X|mb|4H|mb|4S|mb|p|mb|p|mb|X|mb|p|mb|p|mb|p|pc|C5|pc|CK|pc|C7|pc|CQ|mc|10|";
         let got = parse(four_spades_x).expect("should parse");
-        assert_eq!(got.contract.description, "4SX");
-        assert!(got.contract.doubled);
-        assert_eq!(got.contract.declarer, "N");
-        assert_eq!(got.request.leader, "E");
+        assert_eq!(got.contract.as_ref().unwrap().description, "4SX");
+        assert!(got.contract.as_ref().unwrap().doubled);
+        assert_eq!(got.contract.as_ref().unwrap().declarer, "N");
+        assert_eq!(got.request.as_ref().unwrap().leader, "E");
         assert_eq!(got.claim, Some(10));
     }
 
@@ -551,9 +569,9 @@ mod tests {
         // 1D doubled, redoubled, then bidding continues to 2N: undoubled.
         let lin = "pn|S,W,N,E|md|3SAKHJD876C5432,S2HQT9DKQ5CKQJT9,SQJT9HA32DAJ2CA8,|sv|o|mb|1D|mb|d|mb|r|mb|1S|mb|2N|mb|p|mb|p|mb|p|";
         let got = parse(lin).expect("should parse");
-        assert_eq!(got.contract.description, "2N");
-        assert!(!got.contract.doubled);
-        assert!(!got.contract.redoubled);
+        assert_eq!(got.contract.as_ref().unwrap().description, "2N");
+        assert!(!got.contract.as_ref().unwrap().doubled);
+        assert!(!got.contract.as_ref().unwrap().redoubled);
     }
 
     #[test]
@@ -562,9 +580,9 @@ mod tests {
         let lin = "pn|vandenb,chesschamp,gurrutia,deepika n|st||md|3S789TQH5KD2C2478T,S2456JAH6TD57TKC6,S3H78JD4689JQC39J,|rh||ah|Board 1|sv|o|mb|p|mb|2C|mb|p|mb|6H|mb|p|mb|p|mb|p|mc|12|";
         let got = parse(lin).expect("should parse");
         assert_eq!(got.cards_played, 0);
-        assert!(got.request.plays.is_empty());
+        assert!(got.request.as_ref().unwrap().plays.is_empty());
         assert_eq!(got.claim, Some(12));
-        assert_eq!(got.contract.description, "6H");
+        assert_eq!(got.contract.as_ref().unwrap().description, "6H");
     }
 
     #[test]
@@ -572,7 +590,10 @@ mod tests {
         // Vugraph files write ranks and suits in lower case.
         let lin = "pn|S,W,N,E|md|1SAKHJD876C5432,S2HQT9DKQ5CKQJT9,SQJT9HA32DAJ2CA8,|sv|o|mb|1N|mb|p|mb|p|mb|p|pc|d8|pc|dK|pc|dA|pc|d2|";
         let got = parse(lin).expect("should parse");
-        assert_eq!(got.request.plays, vec!["D8", "DK", "DA", "D2"]);
+        assert_eq!(
+            got.request.as_ref().unwrap().plays,
+            vec!["D8", "DK", "DA", "D2"]
+        );
     }
 
     #[test]
@@ -582,9 +603,9 @@ mod tests {
         let east_dealt = "pn|S,W,N,E|md|4SAKHJD876C5432,S2HQT9DKQ5CKQJT9,SQJT9HA32DAJ2CA8,|sv|o|mb|1N|mb|p|mb|p|mb|p|";
         let got = parse(east_dealt).expect("should parse");
         assert!(
-            got.request.dealstr.starts_with("N:"),
+            got.request.as_ref().unwrap().dealstr.starts_with("N:"),
             "dealstr should be North-anchored, got {}",
-            got.request.dealstr
+            got.request.as_ref().unwrap().dealstr
         );
         assert_eq!(got.dealer, "E");
     }
@@ -603,7 +624,10 @@ mod tests {
         use std::collections::HashMap;
 
         let got = parse(REDOUBLED_CLAIMED).expect("should parse");
-        let req = &got.request;
+        let req = got
+            .request
+            .as_ref()
+            .expect("a contracted board has a request");
 
         let deal = Deal::from_pbn(&req.dealstr).expect("the deal string should parse back");
         let input = PlayInput {
@@ -729,9 +753,10 @@ mod tests {
         assert_eq!(boards.len(), 2);
 
         let first = boards[0].as_ref().expect("board 1 analysable");
-        assert_eq!(first.contract.description, "6C");
+        assert_eq!(first.contract.as_ref().unwrap().description, "6C");
 
-        // The passed-out board is reported in place, not dropped.
-        assert!(boards[1].is_err());
+        // The passed-out board is kept, with its deal and no contract.
+        let second = boards[1].as_ref().expect("a passed-out board still reads");
+        assert!(second.contract.is_none());
     }
 }

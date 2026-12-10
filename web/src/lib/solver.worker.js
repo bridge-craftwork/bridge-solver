@@ -53,6 +53,8 @@ const handlers = {
 
   ddTable: ({ dealstr }) => JSON.parse(analyzer.dd_table(dealstr)),
 
+  par: ({ dealstr, vulnerable }) => JSON.parse(analyzer.par(dealstr, vulnerable)),
+
   ddPlay: ({ request }) => JSON.parse(analyzer.dd_play(JSON.stringify(request))),
 
   ddPlayNode: ({ request, node }) =>

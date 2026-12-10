@@ -64,7 +64,11 @@ fn main() {
                 continue;
             }
         };
-        let req = &lin.request;
+        // A board with no contract has no play to trace.
+        let (Some(req), Some(contract)) = (&lin.request, &lin.contract) else {
+            eprintln!("board {board_no}: no contract");
+            continue;
+        };
 
         // Field mapping only — the contract resolution already happened in the
         // parser, which is the part worth having exactly one copy of.
@@ -142,7 +146,7 @@ fn main() {
         rows.push(Measured {
             board: board_no,
             cards: plays.len(),
-            contract: lin.contract.description.clone(),
+            contract: contract.description.clone(),
             table_ms,
             trace_ms,
             verdict_ms,
