@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- Static, no script. 'self' in style-src is for site-nav.css. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:;"
+    />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="color-scheme" content="light" />
+    <title>Open hands from BBO</title>
+    <meta
+      name="description"
+      content="How to open a hand from Bridge Base Online in the double-dummy analysis: from BBO on a computer, or from the BBO app on an iPhone or iPad with a share-sheet shortcut."
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text x='50' y='50' text-anchor='middle' dominant-baseline='central' font-size='140' fill='%23c62828'>♥&#xFE0E;</text></svg>"
+    />
+    <link rel="stylesheet" href="./site-nav.css" />
+    <style>
+      body {
+        margin: 0;
+        background: #f5f3ef;
+        color: #1a1a1a;
+        font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        line-height: 1.55;
+      }
+      main {
+        max-width: 860px;
+        margin: 0 auto;
+        padding: 24px 16px 48px;
+      }
+      h1,
+      h2 {
+        font-family: Georgia, 'Times New Roman', serif;
+        line-height: 1.25;
+      }
+      h1 {
+        margin: 0 0 6px;
+      }
+      .lede {
+        color: #6b7280;
+        margin: 0 0 8px;
+      }
+      section {
+        background: #fff;
+        border: 1px solid #e0ddd7;
+        border-radius: 10px;
+        padding: 14px 18px;
+        margin: 16px 0;
+      }
+      h2 {
+        font-size: 1.25rem;
+        margin: 0 0 6px;
+      }
+      .new {
+        font-family: system-ui, sans-serif;
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: #155724;
+        background: #d4edda;
+        border-radius: 4px;
+        padding: 1px 6px;
+        vertical-align: middle;
+      }
+      a {
+        color: #167a5a;
+      }
+      code,
+      pre {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 0.88em;
+      }
+      pre {
+        background: #1f2420;
+        color: #e8f0ea;
+        padding: 10px 14px;
+        border-radius: 6px;
+        overflow-x: auto;
+      }
+      dt {
+        font-weight: 600;
+        margin-top: 6px;
+      }
+      dd {
+        margin: 0 0 0 1.2em;
+      }
+      h3 {
+        font-size: 1rem;
+        margin: 14px 0 4px;
+      }
+      ol li {
+        margin: 4px 0;
+      }
+      code {
+        overflow-wrap: anywhere;
+      }
+      .ui {
+        font-weight: 600;
+      }
+      .foot {
+        color: #6b7280;
+        font-size: 0.9em;
+      }
+    </style>
+  </head>
+  <body>
+    <nav class="site-nav" aria-label="Site">
+      <div class="site-nav-inner">
+        <span class="site-nav-brand">
+          <a class="site-nav-home" href="https://bridge-craftwork.com/">Bridge Craftwork</a>
+          <span class="site-nav-sep" aria-hidden="true">›</span>
+          <a class="site-nav-tool" href="./">bridge-solver</a>
+        </span>
+        <ul>
+          <li><a href="./">Analysis</a></li>
+          <li><a href="./claim.html">Claims</a></li>
+          <li><a href="./bench.html">Benchmarks</a></li>
+          <li><a href="./get.html">Get it</a></li>
+          <li><a href="./stats.html">Statistics</a></li>
+        </ul>
+      </div>
+    </nav>
+
+    <main>
+      <h1>Open hands from BBO</h1>
+      <p class="lede">
+        Every hand you play on Bridge Base Online has a handviewer link. Give that link
+        to the <a href="./">analysis page</a> and it opens on the hand, with the
+        auction and the play as they happened.
+      </p>
+
+      <section>
+        <h2>On a computer</h2>
+        <ol>
+          <li>
+            In BBO, find the hand in <span class="ui">History</span>, open its menu and
+            choose <span class="ui">Export</span> &rarr;
+            <span class="ui">Handviewer link</span>.
+          </li>
+          <li>Open the link, and copy the full address from the address bar.</li>
+          <li>Paste it into the <a href="./">analysis page</a>.</li>
+        </ol>
+        <p class="foot">
+          Why not paste the short link BBO gives you? It is a
+          <code>tinyurl.bridgebase.com</code> address, and following it would mean
+          sending it to a server. The hand never leaves your browser here, so the page
+          asks you to open it first. To analyse hands inside BBO itself, there is the
+          <a href="https://bridge-craftwork.com/dd/">Bridge Craftwork DD</a> extension.
+        </p>
+      </section>
+
+      <section>
+        <h2>On an iPhone or iPad, from the BBO app</h2>
+        <p>
+          A shortcut adds <span class="ui">BC Solver</span> to the share sheet, so a hand
+          goes from the BBO app to the analysis in two taps. You set it up once, in the
+          Shortcuts app.
+        </p>
+        <h3>Set it up</h3>
+        <ol>
+          <li>Open <span class="ui">Shortcuts</span> and tap <span class="ui">+</span>.</li>
+          <li>
+            Tap the shortcut's name at the top, choose <span class="ui">Rename</span> and
+            call it <span class="ui">BC Solver</span>.
+          </li>
+          <li>
+            Tap <span class="ui">&#9432;</span> and turn on
+            <span class="ui">Show in Share Sheet</span>. A
+            <span class="ui">Receive &hellip; from Share Sheet</span> block appears at
+            the top: set it to receive <span class="ui">URLs</span> and
+            <span class="ui">Text</span>, and set
+            <span class="ui">If there's no input</span> to
+            <span class="ui">Get Clipboard</span>.
+          </li>
+          <li>
+            Search the actions for <span class="ui">Expand URL</span> and add it. Its
+            input should be <span class="ui">Shortcut Input</span>.
+          </li>
+          <li>Add <span class="ui">URL Encode</span> below it.</li>
+          <li>
+            Add <span class="ui">Open URLs</span>. Tap its URL placeholder and type
+            <code>https://bridge-craftwork.com/bridge-solver/?url=</code>, then, with no
+            space, tap <span class="ui">URL Encoded Text</span> in the row above the
+            keyboard.
+          </li>
+          <li>Tap <span class="ui">Done</span>.</li>
+        </ol>
+        <h3>Use it</h3>
+        <ol>
+          <li>
+            In the BBO app, go to <span class="ui">History</span>, tap the
+            <span class="ui">&#9776;</span> menu on a hand and choose
+            <span class="ui">Export handviewer link</span>.
+          </li>
+          <li>
+            Touch and hold the link, choose <span class="ui">Share</span>, then
+            <span class="ui">BC Solver</span>. Your browser opens on the analysis.
+          </li>
+        </ol>
+        <p>
+          To find <span class="ui">BC Solver</span> without scrolling, tap
+          <span class="ui">Edit Actions</span> at the bottom of the share sheet once and
+          add it to your favourites. You can also choose <span class="ui">Copy</span>
+          instead of Share and run BC Solver from the Shortcuts app or a home-screen
+          icon: with nothing shared, it reads the link you copied.
+        </p>
+        <p class="foot">
+          The shortcut runs on your device. Expanding the short link asks BBO for the
+          full address, and the hand then goes straight to this page in your browser,
+          where it is analysed. It is not sent anywhere else.
+        </p>
+      </section>
+
+      <p class="foot"><a href="./privacy.html">Privacy</a></p>
+    </main>
+  </body>
+</html>
