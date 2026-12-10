@@ -870,6 +870,8 @@ watch(boardIndex, loadBoard)
       <p class="tagline">
         Paste a hand and see the double-dummy table, then every card that gave a
         trick away and what should have been played instead.
+        <a href="./bbo.html">Opening hands from BBO</a>, including from the BBO app on
+        an iPhone or iPad.
       </p>
     </div>
   </header>
