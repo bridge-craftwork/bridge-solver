@@ -176,6 +176,18 @@ export function fetchDoubleDummy(hands) {
 }
 
 /**
+ * Par for a deal: `{ score_ns, optimum_score, par_contract }`, where
+ * `par_contract` is absent for a passed-out par. `null` if it could not be
+ * solved, since par only decorates a board and must never block one.
+ */
+export function fetchPar(hands, vulnerable) {
+  return optional(
+    'par',
+    call('par', { dealstr: dealStringFrom(hands), vulnerable: vulnerable || 'None' })
+  )
+}
+
+/**
  * Build the request body the two play operations share.
  *
  * `trump` takes the engine's spelling: a suit letter, or `NT`. Callers holding
